@@ -1,0 +1,57 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Imaging Wait</title>
+<style>
+:root{--bg:#f4f6f5;--card:#fff;--ink:#15211d;--mute:#56645f;--line:#d9e0dd;--accent:#0f6650;--on:#fff;--band:#cfe6de;--warn:#8a4b00;--warnbg:#fdf0dc;--bad:#a3262a}
+@media(prefers-color-scheme:dark){:root{--bg:#101614;--card:#18211e;--ink:#e6eeeb;--mute:#9fb0aa;--line:#2c3935;--accent:#5fc3a4;--on:#0b1a15;--band:#24483d;--warn:#f1b765;--warnbg:#3a2a10;--bad:#f0898b}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Segoe UI",Arial,sans-serif}
+header,main{max-width:980px;margin:auto;padding:16px}header{padding-bottom:0}h1{font-size:22px;margin:0}h2{font-size:18px;margin:0 0 10px}
+.note{color:var(--mute);font-size:14px}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+button,select{font:inherit;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button[aria-pressed=true],button.main{background:var(--accent);border-color:var(--accent);color:var(--on)}:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:14px}
+.big{font-size:clamp(28px,8vw,44px);font-weight:650;line-height:1.15;margin:4px 0 8px;font-variant-numeric:tabular-nums}
+.warn{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:10px 12px;margin:12px 0 0}
+input[type=range]{flex:1;min-width:180px;min-height:44px;accent-color:var(--accent)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}.stats b{display:block;font-size:26px;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px}th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--mute);font-weight:500}
+.track{position:relative;height:14px;background:var(--line);border-radius:7px;margin:16px 0 6px}.track i{position:absolute;top:0;height:14px;background:var(--accent);border-radius:7px}.track u{position:absolute;top:-5px;width:2px;height:24px;background:var(--ink)}
+.ends{display:flex;justify-content:space-between}svg{display:block;width:100%}svg text{fill:var(--mute);font-size:12px}@media(max-width:600px){svg text{font-size:20px}th,td{padding:9px 6px}}
+</style></head><body>
+<header><h1>Imaging Wait</h1><div class="note">Prototype. Replays past exams that the models never trained on. Not connected to a hospital.</div>
+<div class="row" id="views" role="group" aria-label="View"></div>
+<div class="row"><select id="fac" aria-label="Department"></select><select id="day" aria-label="Replay day"></select></div>
+<div class="row" id="clock"><button id="play" class="main">Play</button><strong id="now" style="min-width:52px"></strong><input id="t" type="range" min="420" max="1170" step="5" value="780" aria-label="Replay time"></div></header>
+<main id="out" aria-live="off"></main>
+<script>
+const $=k=>document.getElementById(k),hm=m=>String(Math.floor(m/60)%24).padStart(2,"0")+":"+String(Math.round(m)%60).padStart(2,"0");
+let view="Patient",who=null,timer=null,seq=0,B=null;
+function views(){$("views").innerHTML="";for(const v of["Patient","Staff","Model check"]){const b=document.createElement("button");b.textContent=v;b.setAttribute("aria-pressed",v===view);b.onclick=()=>{view=v;views();load()};$("views").append(b)}const c=view==="Model check";$("clock").style.display=c?"none":"";$("day").style.display=c?"none":""}
+async function get(u){const r=await fetch(u);if(!r.ok)throw Error("The app could not load this data.");return r.json()}
+async function load(){const s=++seq;$("now").textContent=hm(+$("t").value);try{
+ if(view==="Model check"){const c=await get("/api/check?f="+$("fac").value);if(s===seq)check(c);return}
+ const b=await get(`/api/board?f=${$("fac").value}&day=${$("day").value}&t=${$("t").value}`);if(s!==seq)return;B=b;view==="Patient"?patient():staff()}catch(e){if(s===seq)$("out").innerHTML=`<div class="card">${e.message} Check that the server is running, then try again.</div>`}}
+function patient(){const P=B.patients,o=$("out");if(!P.length){o.innerHTML='<div class="card">No one has arrived yet. Move the time forward.</div>';return}
+ let p=P.find(x=>x.id===who);if(!p){p=P.filter(x=>x.started===null).pop()||P[P.length-1];who=p.id}
+ const t=B.t,opts=P.map(x=>`<option value="${x.id}" ${x.id===p.id?"selected":""}>Patient ${x.id}, arrived ${hm(x.arrived)}</option>`).join("");let h;
+ if(p.started!==null)h=`<div>Your ${B.name} exam started at</div><div class="big">${hm(p.started)}</div><div class="note">The expected range was ${hm(p.low)} to ${hm(p.high)}.</div>`;
+ else{const lo=Math.max(p.low,t),over=t>p.high,a=p.arrived,e=Math.max(p.high,t)+1,x=v=>(v-a)/(e-a)*100;
+ h=over?`<div>Your ${B.name} exam is running later than expected</div><div class="big">Please ask staff</div><div class="note">The expected range was ${hm(p.low)} to ${hm(p.high)}.</div>`
+ :`<div>Your ${B.name} exam will likely start between</div><div class="big">${hm(lo)} and ${hm(p.high)}</div>`;
+ h+=`<div class="track" role="img" aria-label="Expected range ${hm(p.low)} to ${hm(p.high)}, time now ${hm(t)}"><i style="left:${x(p.low)}%;width:${x(p.high)-x(p.low)}%"></i><u style="left:${x(t)}%"></u></div><div class="ends note"><span>Arrived ${hm(a)}</span><span>Line shows time now</span></div>`;
+ if(p.late&&!over)h+=`<p class="warn">${B.walk_in?"This wait may be longer than 15 minutes.":"This exam may start more than 15 minutes after its scheduled time."}</p>`}
+ o.innerHTML=`<div class="card">${h}${p.scheduled!==null?`<p>Scheduled time: <strong>${hm(p.scheduled)}</strong></p>`:""}<p class="note">The range is set when you arrive and is right for about 8 in 10 patients.</p></div><label class="note">View as <select id="who">${opts}</select></label>`;
+ $("who").onchange=e=>{who=+e.target.value;patient()}}
+function staff(){const W=B.patients.filter(p=>p.started===null),D=B.patients.filter(p=>p.started!==null),L=W.filter(p=>p.late).length,O=W.filter(p=>B.t>p.high).length;
+ const row=p=>`<tr><td>${p.id}</td><td>${hm(p.low)} to ${hm(p.high)}</td><td>${B.t>p.high?"▲ Past range":p.late?"● Likely late":"On track"}</td><td>${hm(p.arrived)}</td>${B.walk_in?"":`<td>${hm(p.scheduled)}</td>`}</tr>`;
+ $("out").innerHTML=`<div class="card stats"><div><span class="note">Waiting</span><b>${W.length}</b></div><div><span class="note">Likely late</span><b>${L}</b></div><div><span class="note">Past their range</span><b>${O}</b></div><div><span class="note">Started today</span><b>${D.length}</b></div></div>
+ <div class="card"><h2>${B.name}: waiting now</h2>${W.length?`<div class="scroll"><table><thead><tr><th>Patient</th><th>Expected start</th><th>Status</th><th>Arrived</th>${B.walk_in?"":"<th>Scheduled</th>"}</tr></thead><tbody>${W.sort((a,b)=>a.expected-b.expected).map(row).join("")}</tbody></table></div>`:"No one is waiting."}<p class="note">Likely late means more than 15 minutes ${B.walk_in?"after arrival":"after the scheduled time"}. Some late patients are missed.${B.ms?` Predictions for ${B.patients.length} patients took ${B.ms.toFixed(0)} ms.`:""}</p></div>`}
+function check(c){const X=n=>58+(n-c.window)/(c.n-c.window)*582,Y=v=>10+(1-(v-.5)/.5)*170,low=Math.min(...c.points.map(p=>p[1])),bad=c.points[c.points.length-1][1]<.75;
+ $("out").innerHTML=`<div class="card stats"><div><span class="note">Exams checked</span><b>${c.n.toLocaleString()}</b></div><div><span class="note">Ranges that were right</span><b>${(c.coverage*100).toFixed(1)}%</b></div><div><span class="note">Average range width</span><b>${c.width.toFixed(0)} min</b></div><div><span class="note">Average error</span><b>${c.error.toFixed(1)} min</b></div></div>
+ <div class="card"><h2>${c.name}: ranges that were right, last ${c.window} exams</h2><p class="note">Dashed line: 80% target</p><svg viewBox="0 0 660 210" role="img" aria-label="Share of ranges that were right over time, target 80 percent">${[.5,.6,.7,.8,.9,1].map(v=>`<line x1="58" x2="640" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--${v===.8?"ink":"line"})" ${v===.8?'stroke-dasharray="5 4"':""}/><text x="0" y="${Y(v)+4}">${v*100}%</text>`).join("")}<polyline fill="none" stroke="var(--accent)" stroke-width="2" points="${c.points.map(p=>X(p[0])+","+Y(Math.max(.5,p[1]))).join(" ")}"/><g id="hov"></g><rect x="58" y="0" width="582" height="190" fill="transparent" id="hit"/><text x="58" y="206">Exam ${c.window}</text><text x="640" y="206" text-anchor="end">Exam ${c.n.toLocaleString()}</text></svg>
+ <p id="tip" class="note">Lowest point: ${(low*100).toFixed(0)}%. Move over the line for values.</p>${bad?'<p class="warn">▲ Recent ranges are right less than 75% of the time. The model should be updated.</p>':'<p>✓ Recent ranges are close to the 80% target.</p>'}
+ <details><summary>Show as table</summary><div class="scroll"><table><thead><tr><th>Up to exam</th><th>Right</th></tr></thead><tbody>${c.points.filter((_,i)=>i%6===0).map(p=>`<tr><td>${p[0].toLocaleString()}</td><td>${(p[1]*100).toFixed(0)}%</td></tr>`).join("")}</tbody></table></div></details></div>`;
+ $("hit").onpointermove=e=>{const b=e.target.getBoundingClientRect(),n=c.window+(e.clientX-b.left)/b.width*(c.n-c.window),p=c.points.reduce((a,q)=>Math.abs(q[0]-n)<Math.abs(a[0]-n)?q:a);$("hov").innerHTML=`<circle cx="${X(p[0])}" cy="${Y(Math.max(.5,p[1]))}" r="5" fill="var(--accent)" stroke="var(--card)" stroke-width="2"/>`;$("tip").textContent=`Exam ${p[0].toLocaleString()}: ${(p[1]*100).toFixed(0)}% of the last ${c.window} ranges were right.`}}
+function stop(){clearInterval(timer);timer=null;$("play").textContent="Play"}
+$("play").onclick=()=>{if(timer)return stop();if(+$("t").value>=1170)$("t").value=420;$("play").textContent="Pause";timer=setInterval(()=>{$("t").value=+$("t").value+5;load();if(+$("t").value>=1170)stop()},900)};
+$("t").oninput=load;$("day").onchange=()=>{who=null;load()};
+(async()=>{views();try{const F=await get("/api/facilities");$("fac").innerHTML=F.map(f=>`<option value="${f.id}">${f.name}</option>`).join("");const days=()=>{$("day").innerHTML=Array.from({length:F.find(f=>f.id===$("fac").value).days},(_,i)=>`<option value="${i}">Replay day ${i+1}</option>`).join("")};days();$("fac").onchange=()=>{who=null;days();load()};const h=decodeURIComponent(location.hash.slice(1)).split(",");if(["Patient","Staff","Model check"].includes(h[0])){view=h[0];if(F.some(f=>f.id===h[1])){$("fac").value=h[1];days()}if(h[2])$("day").value=h[2];if(h[3])$("t").value=h[3];if(h[4])who=+h[4];views()}load()}catch(e){$("out").innerHTML=`<div class="card">${e.message}</div>`}})();
+</script></body></html>
