@@ -11,8 +11,8 @@ R = {f: json.load(open(f"results/{f}.json")) for f in FAC}; S = {f: json.load(op
 X = lambda f, p: json.load(open(f"results/extended/{f}_{p}.json")); ONLY = [int(k) for k in sys.argv[1:]]
 SAME, OWN = "Same range for all", "XGBoost quantiles + conformal"; CS, CO = "#8c8c8c", "#0f6650"
 # (border and title, fill)
-PERSON, DATA, ML, TEST = ("#555555", "#ececec"), ("#9a1246", "#f4e6ea"), ("#0f6650", "#dceee9"), ("#1f4e8c", "#e3ebf6")
-INK = "#555555"
+PERSON, DATA, ML, TEST = ("#b45309", "#fef0dc"), ("#1d5fa6", "#e3eefa"), ("#0f766e", "#daf2ee"), ("#6b3fa0", "#eee7f8")
+INK = "#475569"
 
 def canvas(w, h):
     fig = plt.figure(figsize=(w * MM, h * MM)); ax = fig.add_axes([0, 0, 1, 1])
@@ -91,7 +91,7 @@ c1 = chain(LX[0] + p, LW[0] - 2 * p, [("Load four sheets", "MRI, ultrasound,\nCT
 x2, w2m = LX[1] + 2.5, 31; sx = x2 + w2m + 6; sw = LX[1] + LW[1] - 2 - sx
 y = Y0 - 12; box(ax, x2, y, w2m, 12, "For each patient i", "in arrival order", ts=7, ds=6.2); f1 = y; d1 = f1 - 13.2
 diamond(ax, x2 + w2m / 2, d1, w2m, 16, "Exam j started\nbefore patient i arrived?"); arrow(ax, [(x2 + w2m / 2, f1), (x2 + w2m / 2, d1 + 8)])
-box(ax, sx, d1 - 6, sw, 12, "Not known\nyet; left out", "", PERSON, ts=6); arrow(ax, [(x2 + w2m, d1), (sx, d1)]); ax.text(x2 + w2m + 3, d1 + 1.4, "No", fontsize=6, style="italic", ha="center", va="bottom")
+box(ax, sx, d1 - 6, sw, 12, "Not known\nyet; left out", "", ("#64748b", "#eef1f5"), ts=6); arrow(ax, [(x2 + w2m, d1), (sx, d1)]); ax.text(x2 + w2m + 3, d1 + 1.4, "No", fontsize=6, style="italic", ha="center", va="bottom")
 c2 = chain(x2, w2m, [("Seven past-wait inputs", "last 1\u20133 waits; mean and\nSD of last 5 and 10", 14), ("Supplied queue fields", "queue, delays, scanners,\ncalendar", 13), ("Time to appointment", "scheduled \u2212 arrival time\n(not for X-ray)", 13), ("Input table", "93 inputs; X-ray 64", 11)], d1 - 13.2)
 arrow(ax, [(x2 + w2m / 2, d1 - 8), (x2 + w2m / 2, c2[0][0] + c2[0][1])]); ax.text(x2 + w2m / 2 + 1.2, d1 - 10.8, "Yes", fontsize=6, style="italic", ha="left", va="center")
 c3 = chain(LX[2] + p, LW[2] - 2 * p, [("Split by time", "64% train, 16% correct,\n20% test", 13), ("Tune", "40 settings for the start\ntime, 15 for the limits", 13), ("Train the limits", "boosted trees and a\nforest, then averaged", 13), ("Correct the range", "each limit on its own,\nfrom later exams", 13), ("Update while waiting", "new range for patients still\nwaiting at a checkpoint", 13), ("Train the late alert", "threshold set to catch\n70% of late patients", 13)], Y0, kind=ML)
