@@ -1,0 +1,217 @@
+{
+ "all": {
+  "mae": 15.841377936674597,
+  "score": 72.31872918298635
+ },
+ "Time to appointment": {
+  "n": 3,
+  "fields": [
+   "BeforeSlot",
+   "AfterSlot",
+   "Minutes_To_Scheduled"
+  ],
+  "drop_mae": [
+   1.3497967612387387,
+   0.9961461827478736,
+   1.6623554674227603
+  ],
+  "drop_score": [
+   14.999813587616776,
+   12.416342371254872,
+   17.848728714336442
+  ],
+  "alone": 17.892303348280716
+ },
+ "Recent waits and delays": {
+  "n": 29,
+  "fields": [
+   "DelayCount",
+   "DelayCountLastHour",
+   "mintime",
+   "maxtime",
+   "Median5",
+   "MostRecent1",
+   "MostRecent2",
+   "MostRecent3",
+   "MostRecent4",
+   "MostRecent5",
+   "DelayedInLine",
+   "SumDelayWaitingByExamCode",
+   "SumDelayWaitingInLine",
+   "SumDelayInProgress",
+   "ExpectedDelayNextExam",
+   "AvgWaitLastK1Customers",
+   "AvgWaitLastK2Customers",
+   "AvgWaitLastK3Customers",
+   "AvgWaitLastW1",
+   "AvgWaitLastW2",
+   "AvgWaitLastW3",
+   "AvgDelayForDay",
+   "Prev_Wait",
+   "Prev2_Wait",
+   "Prev3_Wait",
+   "Rolling5_Wait",
+   "Rolling10_Wait",
+   "Rolling5_Std",
+   "Rolling10_Std"
+  ],
+  "drop_mae": [
+   0.4799575874655772,
+   0.2985371843113622,
+   0.6535403783974202
+  ],
+  "drop_score": [
+   2.8919778442977333,
+   1.8322136013956778,
+   4.017777507731219
+  ],
+  "alone": 18.536411993156122
+ },
+ "Exam mix": {
+  "n": 11,
+  "fields": [
+   "ThoracicCount",
+   "PediatricCount",
+   "NeuroCount",
+   "AbdominalCount",
+   "VascularCount",
+   "CardiacCount",
+   "MSKCount",
+   "WithContrastCountWaiting",
+   "WithAndWithoutContrastCountWaiting",
+   "WithContrastCountInProgress",
+   "WithAndWithoutContrastCountInProgress"
+  ],
+  "drop_mae": [
+   -0.031689566459714866,
+   -0.07339267029208973,
+   0.008198944591201449
+  ],
+  "drop_score": [
+   -0.013955874401895127,
+   -0.2657850589412634,
+   0.2855873686845041
+  ],
+  "alone": 20.3922445519501
+ },
+ "Calendar and clock": {
+  "n": 7,
+  "fields": [
+   "StartTime",
+   "StartTime2",
+   "StartTime3",
+   "StartTime4",
+   "DayOfWeek",
+   "Month",
+   "DayOfYear"
+  ],
+  "drop_mae": [
+   0.01785479333591731,
+   -0.010292179135495827,
+   0.05331208487965769
+  ],
+  "drop_score": [
+   -0.1365004181480773,
+   -0.4476029252771602,
+   0.2674403751731072
+  ],
+  "alone": 20.477902982561417
+ },
+ "Coming schedule": {
+  "n": 10,
+  "fields": [
+   "SchFlowCount2",
+   "SchFlowCount4",
+   "FutFlowCount2",
+   "FutFlowCount4",
+   "NumAddOnsToday",
+   "NumAddOnsLastW2",
+   "NumScheduledNextSlot",
+   "NumScheduledNextW2",
+   "SumTimeToCompleteNextSlot",
+   "SumTimeToCompleteNextW2"
+  ],
+  "drop_mae": [
+   0.05642604121585417,
+   0.005556112588525474,
+   0.11823458532134144
+  ],
+  "drop_score": [
+   0.18063931738781502,
+   -0.043477955755903935,
+   0.41177156820912325
+  ],
+  "alone": 20.156391970966908
+ },
+ "Rooms and exams in progress": {
+  "n": 12,
+  "fields": [
+   "FlowCount2",
+   "FlowCount4",
+   "NumScannersUsedToday",
+   "SumInProgress",
+   "NoneInProgress",
+   "NoneCompleted",
+   "SumTimeToCompleteInProgress",
+   "InProgressSize",
+   "NumCompletedToday",
+   "NumCompletedInLastW1",
+   "NumCompletedInLastW2",
+   "NumCompletedInLastW3"
+  ],
+  "drop_mae": [
+   0.12229218598082424,
+   0.0719389816297351,
+   0.17197985917396333
+  ],
+  "drop_score": [
+   0.14279763091860517,
+   -0.08769129086714579,
+   0.43052457928886195
+  ],
+  "alone": 19.716432897014368
+ },
+ "Queue": {
+  "n": 21,
+  "fields": [
+   "SumHowEarlyWaiting",
+   "AvgHowEarlyWaiting",
+   "LineCount0Strict",
+   "SumWaits",
+   "LineCount0",
+   "LineCount1",
+   "LineCount2",
+   "LineCount3",
+   "LineCount4",
+   "AheadCount",
+   "IsLast",
+   "IsFirst",
+   "NoneInLine",
+   "SumWaitByTaskTypeLine",
+   "AvgWaitByTaskTypeLine",
+   "AvgAgePeopleWaiting",
+   "NumCustomersInLastW1",
+   "NumCustomersInLastW2",
+   "NumCustomersInLastW3",
+   "OutpatientWaitingCount",
+   "MalesWaitingCount"
+  ],
+  "drop_mae": [
+   0.10580991828889179,
+   0.01308268970237328,
+   0.20891964943112093
+  ],
+  "drop_score": [
+   0.2724541248872759,
+   -0.27264044089885997,
+   0.7943842684721472
+  ],
+  "alone": 18.258108239584004
+ },
+ "top": {
+  "5": 16.62966877442744,
+  "10": 15.99431698285076,
+  "20": 15.910283591944838,
+  "40": 15.953682018031575
+ }
+}

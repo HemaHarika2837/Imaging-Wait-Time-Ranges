@@ -1,0 +1,172 @@
+{
+ "all": {
+  "mae": 4.190447994698964,
+  "score": 18.868487485752393
+ },
+ "Time to appointment": {
+  "n": 1,
+  "fields": [
+   "BeforeSlot"
+  ],
+  "drop_mae": [
+   -0.0025673465163137676,
+   -0.006054773302234926,
+   0.0008317634577247616
+  ],
+  "drop_score": [
+   -0.014874331516085337,
+   -0.04135662728805487,
+   0.016348757567879204
+  ],
+  "alone": 5.197260741594779
+ },
+ "Recent waits and delays": {
+  "n": 25,
+  "fields": [
+   "mintime",
+   "maxtime",
+   "Median5",
+   "MostRecent1",
+   "MostRecent2",
+   "MostRecent3",
+   "MostRecent4",
+   "MostRecent5",
+   "SumDelayWaitingByExamCode",
+   "SumDelayWaitingInLine",
+   "SumDelayInProgress",
+   "AvgWaitLastK1Customers",
+   "AvgWaitLastK2Customers",
+   "AvgWaitLastK3Customers",
+   "AvgWaitLastW1",
+   "AvgWaitLastW2",
+   "AvgWaitLastW3",
+   "AvgWaitForDay",
+   "Prev_Wait",
+   "Prev2_Wait",
+   "Prev3_Wait",
+   "Rolling5_Wait",
+   "Rolling10_Wait",
+   "Rolling5_Std",
+   "Rolling10_Std"
+  ],
+  "drop_mae": [
+   0.045000165633165924,
+   0.02022800729814998,
+   0.06562316180057676
+  ],
+  "drop_score": [
+   0.2133210358429507,
+   0.1103541456186025,
+   0.3256528887485861
+  ],
+  "alone": 4.240414368301648
+ },
+ "Exam mix": {
+  "n": 3,
+  "fields": [
+   "ThoracicCount",
+   "PediatricCount",
+   "MSKCount"
+  ],
+  "drop_mae": [
+   0.010786020859235277,
+   0.005318136036235898,
+   0.016218302243872846
+  ],
+  "drop_score": [
+   0.04532554752448789,
+   -0.0014698459795866802,
+   0.0982676236090963
+  ],
+  "alone": 4.345262949957929
+ },
+ "Calendar and clock": {
+  "n": 7,
+  "fields": [
+   "StartTime",
+   "StartTime2",
+   "StartTime3",
+   "StartTime4",
+   "DayOfWeek",
+   "Month",
+   "DayOfYear"
+  ],
+  "drop_mae": [
+   0.023802076299517184,
+   0.012613697144629961,
+   0.034166132637626204
+  ],
+  "drop_score": [
+   0.07562891746335937,
+   0.004939329698081347,
+   0.14690654018178267
+  ],
+  "alone": 5.15443112885171
+ },
+ "Rooms and exams in progress": {
+  "n": 12,
+  "fields": [
+   "FlowCount2",
+   "FlowCount4",
+   "NumScannersUsedToday",
+   "SumInProgress",
+   "NoneInProgress",
+   "NoneCompleted",
+   "SumTimeToCompleteInProgress",
+   "InProgressSize",
+   "NumCompletedToday",
+   "NumCompletedInLastW1",
+   "NumCompletedInLastW2",
+   "NumCompletedInLastW3"
+  ],
+  "drop_mae": [
+   0.010279341839295474,
+   0.00013286759813207826,
+   0.02106438912027851
+  ],
+  "drop_score": [
+   -0.02265251691638498,
+   -0.05780110102494065,
+   0.01371989421612669
+  ],
+  "alone": 4.853436500825624
+ },
+ "Queue": {
+  "n": 16,
+  "fields": [
+   "SumWaits",
+   "LineCount0",
+   "LineCount1",
+   "LineCount2",
+   "LineCount3",
+   "LineCount4",
+   "AheadCount",
+   "IsLast",
+   "IsFirst",
+   "NoneInLine",
+   "AvgAgePeopleWaiting",
+   "NumCustomersInLastW1",
+   "NumCustomersInLastW2",
+   "NumCustomersInLastW3",
+   "OutpatientWaitingCount",
+   "MalesWaitingCount"
+  ],
+  "drop_mae": [
+   -0.029861580916896144,
+   -0.04295728517048435,
+   -0.015294398950949079
+  ],
+  "drop_score": [
+   -0.10646014502778177,
+   -0.18823708800503128,
+   -0.028928846738867555
+  ],
+  "alone": 4.355668735371121
+ },
+ "top": {
+  "5": 4.237428808882355,
+  "10": 4.1507191142407205,
+  "20": 4.19126052774164,
+  "40": 4.177390128922231
+ }
+}

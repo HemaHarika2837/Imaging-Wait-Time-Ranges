@@ -9,7 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 NAMES = {"F3": "CT", "F2": "MRI", "F1": "Ultrasound", "F4": "X-ray"}
 FAC = {}
 for f in NAMES:
-    d = joblib.load(f"{HERE}/{f}_test.pkl"); m = joblib.load(f"{HERE}/../models/{f}.pkl")
+    d = joblib.load(f"{HERE}/{f}_test.pkl"); m = joblib.load(f"{HERE}/../models/{f}.pkl"); m["update"] = joblib.load(f"{HERE}/../models/{f}_update.pkl")   # ranges for patients still waiting at a checkpoint
     A = np.round(d["A"]).astype(int); walk = f == "F4"; ref = A if walk else np.round(d["A"] + d["gap"]).astype(int)
     q = np.sort(m["quant"].predict(d["Z"]), 1); lo, hi = q[:, 0] - m["add"], q[:, 1] + m["add"]
     day = A // 1440; days, idx = np.unique(day, return_inverse=True); keep = [int(k) for k in range(1, len(days) - 1) if (idx == k).sum() >= 10]   # first and last days may be incomplete
@@ -22,10 +22,18 @@ def board(f, d, t):
     out = dict(name=NAMES[f], walk_in=F["walk"], day=d, days=len(F["keep"]), t=t, patients=[], ms=None)
     if not len(rows): return out
     t0 = time.perf_counter(); Z = F["Z"][rows]; m = F["m"]
-    q = np.sort(m["quant"].predict(Z), 1); p = m["point"].predict(Z); late = m["late"].predict_proba(Z)[:, 1]; out["ms"] = (time.perf_counter() - t0) * 1000
+    q = np.sort(m["quant"].predict(Z), 1); p = m["point"].predict(Z); late = m["late"].predict_proba(Z)[:, 1]
+    now = t - (F["ref"][rows] - base); wait = F["start"][rows] - base > t; new = {}   # minutes past the schedule (or arrival); still waiting now
+    for cp, u in m["update"].items():
+        k = np.flatnonzero(wait & (now >= cp) & (F["ref"][rows] + cp >= F["A"][rows]))
+        if len(k):
+            v = np.maximum(np.sort(u["model"].predict(Z[k]), 1), cp)
+            for j, (a, b) in zip(k, v): new[j] = (cp, max(cp, float(a) - u["add"]), max(cp, float(b) + u["add"]))
+    out["ms"] = (time.perf_counter() - t0) * 1000
     for n, i in enumerate(rows):
         r = int(F["ref"][i] - base); arr = int(F["A"][i] - base); st = int(F["start"][i] - base); lo = max(arr, r + float(q[n, 0]) - m["add"]); hi = max(lo, r + float(q[n, 1]) + m["add"])
-        x = dict(id=n + 1, arrived=arr, scheduled=None if F["walk"] else r, low=round(lo), high=round(hi), expected=round(min(hi, max(lo, r + float(p[n])))), late=bool(late[n] >= m["cut"]), started=None)
+        x = dict(id=n + 1, arrived=arr, scheduled=None if F["walk"] else r, low=round(lo), high=round(hi), expected=round(min(hi, max(lo, r + float(p[n])))), late=bool(late[n] >= m["cut"]), started=None, updated=None)
+        if n in new: cp, a, b = new[n]; x.update(low=round(r + a), high=round(r + b), updated=r + cp, first=[x["low"], x["high"]], expected=round(min(r + b, max(r + a, x["expected"]))), late=bool(x["late"] or now[n] > 15))
         if st <= t: x["started"] = st; x["inside"] = bool(F["ok"][i])
         out["patients"].append(x)
     return out

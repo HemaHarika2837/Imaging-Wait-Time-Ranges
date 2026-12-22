@@ -11,17 +11,31 @@ Patient-specific waiting-time ranges for four imaging departments (MRI, ultrasou
 | Average error, always guessing the average wait (min) | 20.3 | 12.6 | 32.2 | 5.3 |
 | Average error, XGBoost (min) | 15.8 | 6.6 | 19.9 | 4.2 |
 | Waits inside the range, one width for all | 79.6% | 81.1% | 82.9% | 75.3% |
-| Waits inside the range, patient-specific | 79.7% | 82.6% | 81.9% | 79.2% |
+| Waits inside the range, combined range | 81.4% | 81.0% | 81.4% | 78.7% |
 | Worst-covered fifth of patients, one width for all | 63% | 62% | 70% | 45% |
-| Worst-covered fifth of patients, patient-specific | 78% | 81% | 80% | 74% |
+| Worst-covered fifth of patients, combined range | 79% | 79% | 79% | 74% |
+| Still waiting after 30 min, range set at arrival | 68% | 46% | 63% | 11% |
+| Still waiting after 30 min, updated range | 77% | 78% | 78% | 78% |
+
+The combined range averages boosted trees and a quantile regression forest and corrects each limit separately. The 30 minutes count from the scheduled time, and for X-ray from arrival.
 
 ![Coverage by group](figures/Fig5.png)
 
-Known limits: a quantile regression forest scored slightly better for X-ray, very long waits are still often missed (only 11% of X-ray waits over 30 minutes fell inside the range), and all four departments belong to one institution.
+![Updating the range during the wait](figures/Fig6.png)
+
+Known limits: a quantile regression forest scored slightly better for X-ray, long waits are often missed until the range is updated, and all four departments belong to one institution. The app has not been tested with patients.
+
+## Ablation and error analysis
+
+Time to the appointment is the most important input in the three scheduled departments. Patients who arrive very early are the hardest to predict there. In X-ray, large errors come with long queues. All numbers are in `results/extended/`.
+
+![Input ablation](figures/Fig7.png)
+
+![Error analysis](figures/Fig8.png)
 
 ## Try the app
 
-The app replays past exams. It is a prototype and is not connected to a hospital.
+The app replays past exams and gives a new range to patients who are still waiting. It uses the boosted-tree range, not the combined one. It is a prototype and is not connected to a hospital.
 
 ```
 pip install -r requirements.txt
@@ -45,11 +59,13 @@ Prepare all four sheets before running step 4, because the transfer test uses th
 ```
 python 3_build_app_data.py .
 python 4b_delaycount_check.py WaitData_Published.xlsx .
-python 5_make_figures.py
+python 7_build_update_models.py .
 ```
 
-`results/` holds the numbers, `models/` the trained models and `figures/` the figures. Fig9 is a set of app screenshots, so step 5 does not make it.
+The ablations, error analysis and other extra analyses run one part at a time, for example `python 6_extended_analyses.py F1 errors .`. The parts are `inputs`, `training`, `ranges`, `waiting`, `models`, `sequence`, `stability`, `transfer` (not F4) and `errors`. Some take over 10 minutes. Then draw the figures with `python 5_make_figures.py`.
+
+`results/` holds the numbers, `models/` the trained models and `figures/` the figures. Fig13 is a set of app screenshots, so step 5 does not make it.
 
 ## Department names
 
-The data file does not name its sheets. F2 (22 exams a day) is taken as MRI and F1 (62 a day) as ultrasound, because the source paper gives about 25 visits a day for MRI. This is an inference. F3 is CT and F4 is X-ray.
+The data file does not name its sheets. F2 is taken as MRI: almost every arrival finds someone waiting for an exam with and without contrast, and brain, joint and heart exams are common. F1 is taken as ultrasound: it has no contrast, brain or chest exams, and many abdominal and vascular ones. Daily volumes agree. F3 is CT and F4 is X-ray.
