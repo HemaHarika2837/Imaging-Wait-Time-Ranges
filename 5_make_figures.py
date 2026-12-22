@@ -50,7 +50,7 @@ for y, h, t in [(64, 68, "A   When a patient arrives (intended use, tested on pa
 for i, y, t, d, k, m in [(0, R1, "Patient arrives", "For MRI, ultrasound,\nCT or X-ray", PERSON, "1"), (1, R1, "Radiology system", "Records arrival, schedule\nand exam start times", DATA, "2"),
     (2, R1, "Queue snapshot", "Patients waiting, delays,\nscanners in use right now", DATA, "3"), (3, R1, "Feature builder", "93 inputs (X-ray: 64), all\nknown at arrival", DATA, "4"),
     (3, R2, "Prediction models", "Expected start, low and\nhigh limits, chance of delay", ML, "5"), (2, R2, "Range correction", "Adjusts the limits to be\nright 80% of the time", ML, "6"),
-    (1, R2, "Waiting-time app", "Patient: own time range\nStaff: queue and alerts", PERSON, "7"), (0, R2, "Exam starts", "The true wait\nis now known", PERSON, "8"),
+    (1, R2, "Range is given", "Patient: own time range\nStaff: queue and alerts", PERSON, "7"), (0, R2, "Exam starts", "The true wait\nis now known", PERSON, "8"),
     (0, R4, "Past exams", "130,431 records from\nfour departments", DATA, "a"), (1, R4, "Clean and sort", "Order by arrival, one\nseries per department", DATA, "b"),
     (2, R4, "Build safe features", "Past waits count only if\nthat exam had started", DATA, "c"), (3, R4, "Split by time", "64% to train, 16% to\ncorrect, last 20% to test", DATA, "d"),
     (3, R3, "Tune and train", "XGBoost models, plus a\nforest for the limits", ML, "e"), (2, R3, "Measure the misses", "How far true waits fall\noutside the limits", ML, "f"),
