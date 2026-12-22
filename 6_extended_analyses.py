@@ -1,6 +1,7 @@
 """Ablations, error analysis and extensions for one department. Settings and methods are chosen on the first 64% of exams only.
 Usage: 6_extended_analyses.py F1 <part> <folder with F1.pkl ... F4.pkl>
-Parts: inputs training ranges waiting models sequence stability transfer errors"""
+Parts: inputs training ranges waiting models sequence stability transfer errors
+Parts for the combined range (run "ranges" and "stability" first): clevels cstability cwaiting"""
 import sys, json, re, time, os, joblib, numpy as np, xgboost as xgb
 f, part, src = sys.argv[1:4]; T0 = time.time()
 D = joblib.load(f"{src}/{f}.pkl"); R = json.load(open(f"results/{f}.json")); P, PQ = R["params"], R["params_quantile"]
@@ -87,7 +88,7 @@ if part == "ranges":
     for lev in (.8, .9, .95):
         Q = quant(Z[:c], y[:c], Z[c:], lev=lev); a = q(miss(Q[:m], y[c:n]), lev); r = q(np.abs(y[c:n] - pm[:m]), lev)
         OUT["levels"][str(lev)] = {k: dict(**summ(l, h, yt, tg, lev), outcome={o: float(((yt >= l) & (yt <= h))[g].mean()) for o, g in G.items() if g.sum() >= 30}) for k, (l, h) in dict(single=(pm[m:] - r, pm[m:] + r), own=(Q[m:, 0] - a, Q[m:, 1] + a)).items()}
-if part == "waiting":   # update the range for patients who are still waiting at a checkpoint
+if part in ("waiting", "cwaiting"):   # update the range for patients who are still waiting at a checkpoint
     o = np.argsort(B, kind="stable"); Bs, ys = B[o], y[o]
     def live(t):   # state of the queue at the checkpoint, from exams that have started by then
         W = np.full((N, 6), np.nan, "float32")
@@ -95,6 +96,7 @@ if part == "waiting":   # update the range for patients who are still waiting at
             now = REF[i] + t; a = max(0, i - 200); j = np.arange(a, i); j = j[(A[j] > A[i] - 720)]; k = np.arange(i + 1, min(N, i + 200)); k = k[A[k] <= now]; p = np.searchsorted(Bs, now, side="left"); r = ys[max(0, p - 5):p]
             W[i] = [(B[j] >= now).sum(), (B[k] < now).sum(), (B[k] >= now).sum(), p - np.searchsorted(Bs, now - 30), r.mean() if len(r) else np.nan, min(now - Bs[p - 1], 720) if p else np.nan]
         return W
+if part == "waiting":
     Q0 = quant(Z[:c], y[:c], Z[c:]); a0 = q(miss(Q0[:n - c], y[c:n])); lo0, hi0 = Q0[n - c:, 0] - a0, Q0[n - c:, 1] + a0; p0 = XR().fit(Z[:n], y[:n]).predict(Z[n:])
     for t in ((10, 20, 30) if walk else (0, 15, 30)):
         w = (y > t) & (REF + t >= A); L = np.column_stack([Z, live(t)]); I = np.arange(N); tr, ca, te = I[w & (I < c)], I[w & (I >= c) & (I < n)], I[w & (I >= n)]; v = y[te]; r = dict(n=len(te), n_train=len(tr), n_correct=len(ca)); s = te - n
@@ -103,6 +105,33 @@ if part == "waiting":   # update the range for patients who are still waiting at
             Q = np.maximum(quant(M[tr], y[tr], M[np.r_[ca, te]]), t); a = q(miss(Q[:len(ca)], y[ca])); Q = Q[len(ca):]; lo, hi = np.maximum(Q[:, 0] - a, t), np.maximum(Q[:, 1] + a, t); md = np.maximum(XR(PQ, objective="reg:absoluteerror").fit(M[np.r_[tr, ca]], y[np.r_[tr, ca]]).predict(M[te]), t)
             r[nm] = dict(coverage=float(((v >= lo) & (v <= hi)).mean()), width=float((hi - lo).mean()), mae=float(np.abs(md - v).mean()), score=float(score(lo, hi, v).mean()))
             bi = np.random.default_rng(7); nb = max(1, len(v) // 20); d = score(np.maximum(lo0[s], t), np.maximum(hi0[s], t), v) - score(lo, hi, v); r[nm]["gain"] = [float(d.mean())] + [float(k) for k in np.quantile([d[(bi.integers(0, len(v) - 19, nb)[:, None] + np.arange(20)).ravel()].mean() for _ in range(1000)], [.025, .975])]
+        OUT[str(t)] = r
+if part.startswith("c"):   # combined range: average of boosted limits and forest limits, each limit corrected on its own
+    AV = "Average of both + separate correction of each limit"; FS = json.load(open(f"results/extended/{f}_ranges.json"))["forest_settings"]
+    def sep(H, k, t, lev=.8): b = 1 - (1 - lev) / 2; return H[k:, 0] - q(H[:k, 0] - t, b), H[k:, 1] + q(t - H[:k, 1], b)   # first k rows correct, the rest are reported
+if part == "clevels":
+    tg = test_groups(); m = n - c; al = (.025, .05, .1, .9, .95, .975); W = QRF(*FS).fit(Zi[:c], y[:c]).predict(Zi[c:], al); G = {"early (< 0)": yt < 0, "0 to 15": (yt >= 0) & (yt <= 15), "15 to 30": (yt > 15) & (yt <= 30), "> 30": yt > 30}
+    for lev, i in ((.8, 2), (.9, 1), (.95, 0)):
+        l, h = sep((quant(Z[:c], y[:c], Z[c:], lev=lev) + W[:, [i, 5 - i]]) / 2, m, y[c:n], lev); OUT[str(lev)] = dict(**summ(l, h, yt, tg, lev), below=float((yt < l).mean()), above=float((yt > h).mean()), median_above=float(np.median((yt - h)[yt > h])), outcome={o: float(((yt >= l) & (yt <= h))[g].mean()) for o, g in G.items() if g.sum() >= 30})
+    ref = json.load(open(f"results/extended/{f}_ranges.json"))["test"][AV]; assert abs(OUT["0.8"]["score"] - ref["score"]) < 1e-3, (OUT["0.8"]["score"], ref["score"])
+if part == "cstability":   # same periods, groups and boosted settings as "stability"; forest settings are chosen again in each period too
+    rng = np.random.default_rng(42); OUT["periods"] = []; old = json.load(open(f"results/extended/{f}_stability.json"))["periods"]
+    def draw(): return dict(n_estimators=int(rng.choice([200, 300, 500])), max_depth=int(rng.integers(3, 8)), learning_rate=float(rng.choice([.02, .03, .05, .08])), subsample=float(rng.choice([.7, .8, 1.])), colsample_bytree=float(rng.choice([.4, .6, .8])), min_child_weight=int(rng.choice([1, 5, 20, 50])))
+    for a, b, w in zip((.5, .6, .7, .8, .9), (.6, .7, .8, .9, 1), old):
+        a, b = int(N * a), int(N * b); k = int(a * .8); h = int(k * .8); C = [draw() for _ in range(8)]; pq = min(C, key=lambda g: pin(quant(Z[:h], y[:h], Z[h:k], g), y[h:k])); v = y[a:b]; vs = np.arange(h, k)[::6]
+        leaf = min((5, 10, 20, 50), key=lambda l: pin(QRF(l, .5, 40).fit(Zi[:h], y[:h]).predict(Zi[vs]), y[vs])); Q = quant(Z[:k], y[:k], Z[k:b], pq); H = (Q + QRF(leaf, .5).fit(Zi[:k], y[:k]).predict(Zi[k:b])) / 2
+        if walk: p = min(C, key=lambda g: np.abs(XR(g).fit(Z[:h], y[:h]).predict(Z[h:k]) - y[h:k]).mean()); g = fifths(*(2 * [XR(p).fit(Z[:a], y[:a]).predict(Z[a:b])]))
+        else: g = fifths(gap[a:b], gap[a:b])
+        e = q(miss(Q[:a - k], y[k:a])); chk = summ(Q[a - k:, 0] - e, Q[a - k:, 1] + e, v, g); assert abs(chk["score"] - w["own"]["score"]) < 1e-3 and np.allclose(chk["fifths"], w["own"]["fifths"]), "does not match the stability part"
+        OUT["periods"].append(dict(**{z: w[z] for z in ("train", "test", "mae", "guess", "single", "own")}, leaf=leaf, combined=summ(*sep(H, a - k, y[k:a]), v, g))); print(f, len(OUT["periods"]), round(time.time() - T0), flush=True)
+if part == "cwaiting":
+    z = np.load(f"results/{f}_ranges.npz")[AV]; lo0, hi0 = z[:, 0].astype(float), z[:, 1].astype(float); p0 = XR().fit(Z[:n], y[:n]).predict(Z[n:])
+    for t in ((10, 20, 30) if walk else (0, 15, 30)):
+        w = (y > t) & (REF + t >= A); L = np.column_stack([Z, live(t)]); I = np.arange(N); tr, ca, te = I[w & (I < c)], I[w & (I >= c) & (I < n)], I[w & (I >= n)]; v = y[te]; s = te - n; r = dict(n=len(te), n_train=len(tr), n_correct=len(ca)); ok = (v >= lo0[s]) & (v <= hi0[s]); s0 = score(np.maximum(lo0[s], t), np.maximum(hi0[s], t), v)
+        r["arrival range"] = dict(coverage=float(ok.mean()), width=float((hi0[s] - np.minimum(np.maximum(lo0[s], t), hi0[s])).mean()), mae=float(np.abs(np.maximum(p0[s], t) - v).mean()), passed=float((hi0[s] < t).mean()), score=float(s0.mean()))
+        for nm, M in (("updated, waiting time only", Z), ("updated, waiting time and queue", L)):
+            u = np.r_[ca, te]; Mi = np.nan_to_num(M); H = np.maximum((quant(M[tr], y[tr], M[u]) + QRF(*FS).fit(Mi[tr], y[tr]).predict(Mi[u])) / 2, t); lo, hi = sep(H, len(ca), y[ca]); lo, hi = np.maximum(lo, t), np.maximum(hi, t); md = np.maximum(XR(PQ, objective="reg:absoluteerror").fit(M[np.r_[tr, ca]], y[np.r_[tr, ca]]).predict(M[te]), t)
+            bi = np.random.default_rng(7); nb = max(1, len(v) // 20); d = s0 - score(lo, hi, v); r[nm] = dict(coverage=float(((v >= lo) & (v <= hi)).mean()), width=float((hi - lo).mean()), mae=float(np.abs(md - v).mean()), score=float(score(lo, hi, v).mean()), gain=[float(d.mean())] + [float(k) for k in np.quantile([d[(bi.integers(0, len(v) - 19, nb)[:, None] + np.arange(20)).ravel()].mean() for _ in range(1000)], [.025, .975])])
         OUT[str(t)] = r
 if part == "models":
     from sklearn.ensemble import RandomForestRegressor; from sklearn.tree import DecisionTreeRegressor; from sklearn.linear_model import Ridge; from sklearn.pipeline import make_pipeline; from sklearn.preprocessing import StandardScaler; from sklearn.model_selection import TimeSeriesSplit; from catboost import CatBoostRegressor

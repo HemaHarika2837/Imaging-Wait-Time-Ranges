@@ -53,7 +53,7 @@ for i, y, t, d, k, m in [(0, R1, "Patient arrives", "For MRI, ultrasound,\nCT or
     (1, R2, "Waiting-time app", "Patient: own time range\nStaff: queue and alerts", PERSON, "7"), (0, R2, "Exam starts", "The true wait\nis now known", PERSON, "8"),
     (0, R4, "Past exams", "130,431 records from\nfour departments", DATA, "a"), (1, R4, "Clean and sort", "Order by arrival, one\nseries per department", DATA, "b"),
     (2, R4, "Build safe features", "Past waits count only if\nthat exam had started", DATA, "c"), (3, R4, "Split by time", "64% to train, 16% to\ncorrect, last 20% to test", DATA, "d"),
-    (3, R3, "Tune and train", "XGBoost for the start time,\nlimits, updates and alerts", ML, "e"), (2, R3, "Measure the misses", "How far true waits fall\noutside the limits", ML, "f"),
+    (3, R3, "Tune and train", "XGBoost models, plus a\nforest for the limits", ML, "e"), (2, R3, "Measure the misses", "How far true waits fall\noutside the limits", ML, "f"),
     (1, R3, "Test and explain", "Ablation, error analysis,\nhardest patients, transfer", ML, "g")]:
     box(ax, C[i], y, bw, bh, t, d, k, num=m)
 for i in range(3): arrow(ax, [(C[i] + bw, R1 + bh / 2), (C[i + 1], R1 + bh / 2)]); arrow(ax, [(C[i] + bw, R4 + bh / 2), (C[i + 1], R4 + bh / 2)])
@@ -94,7 +94,7 @@ diamond(ax, x2 + w2m / 2, d1, w2m, 16, "Exam j started\nbefore patient i arrived
 box(ax, sx, d1 - 6, sw, 12, "Not known\nyet; left out", "", PERSON, ts=6); arrow(ax, [(x2 + w2m, d1), (sx, d1)]); ax.text(x2 + w2m + 3, d1 + 1.4, "No", fontsize=6, style="italic", ha="center", va="bottom")
 c2 = chain(x2, w2m, [("Seven past-wait inputs", "last 1\u20133 waits; mean and\nSD of last 5 and 10", 14), ("Supplied queue fields", "queue, delays, scanners,\ncalendar", 13), ("Time to appointment", "scheduled \u2212 arrival time\n(not for X-ray)", 13), ("Input table", "93 inputs; X-ray 64", 11)], d1 - 13.2)
 arrow(ax, [(x2 + w2m / 2, d1 - 8), (x2 + w2m / 2, c2[0][0] + c2[0][1])]); ax.text(x2 + w2m / 2 + 1.2, d1 - 10.8, "Yes", fontsize=6, style="italic", ha="left", va="center")
-c3 = chain(LX[2] + p, LW[2] - 2 * p, [("Split by time", "64% train, 16% correct,\n20% test", 13), ("Tune", "40 settings for the start\ntime, 15 for the limits", 13), ("Train the limits", "10% and 90% quantiles\nof the wait", 13), ("Correct the range", "add the 80% quantile of\nthe misses", 13), ("Update while waiting", "new range for patients still\nwaiting at a checkpoint", 13), ("Train the late alert", "threshold set to catch\n70% of late patients", 13)], Y0, kind=ML)
+c3 = chain(LX[2] + p, LW[2] - 2 * p, [("Split by time", "64% train, 16% correct,\n20% test", 13), ("Tune", "40 settings for the start\ntime, 15 for the limits", 13), ("Train the limits", "boosted trees and a\nforest, then averaged", 13), ("Correct the range", "each limit on its own,\nfrom later exams", 13), ("Update while waiting", "new range for patients still\nwaiting at a checkpoint", 13), ("Train the late alert", "threshold set to catch\n70% of late patients", 13)], Y0, kind=ML)
 c4 = chain(LX[3] + p, LW[3] - 2 * p, [("Accuracy", "against simple rules and\nseven other models", 13), ("Range quality", "coverage, width, and the\nhardest fifth of patients", 13), ("Ablation study", "input groups, training\nand range design", 13), ("Error analysis", "size, direction and place\nof the errors", 13), ("Stability", "five later periods,\ntuned again each time", 13), ("Transfer", "a new department with\nfew local exams", 13)], Y0, kind=TEST)
 link(c1, LX[0] + p, LW[0] - 2 * p, [(f1, 12)], x2); link(c2, x2, w2m, c3, LX[2] + p); link(c3, LX[2] + p, LW[2] - 2 * p, c4, LX[3] + p)
 save(fig, 2)
@@ -126,7 +126,7 @@ ax[0].set_ylabel("Waits inside the range (%)"); fig.legend(*ax[0].get_legend_han
 # ======================= Fig 6: updating the range while the patient waits =======================
 fig, ax = plt.subplots(2, 4, figsize=(174 * MM, 88 * MM)); UP = "updated, waiting time and queue"
 for j, f in enumerate(FAC):
-    w = X(f, "waiting"); t = list(w)
+    w = X(f, "cwaiting"); t = list(w)
     for i, (m, k, top) in enumerate((("coverage", 100, 100), ("mae", 1, None))):
         a = ax[i, j]; u, v = [w[c]["arrival range"][m] * k for c in t], [w[c][UP][m] * k for c in t]
         for d, z, c, l in ((-.19, u, CS, "Range or prediction set at arrival"), (.19, v, CO, "Updated while waiting")):
@@ -158,8 +158,8 @@ ax[0, 0].set_ylabel("Predicted wait (min)"); ax[1, 0].set_ylabel("Error (min)");
 # ======================= Fig 9: stability =======================
 fig, ax = grid(52, sharey=True)
 for a, f in zip(ax, FAC):
-    w = X(f, "stability")["periods"]; a.axhline(80, color="#222222", lw=.8, ls=(0, (4, 3)))
-    for k, c, m, l in (("single", CS, "s", "Single width"), ("own", CO, "o", "Boosted range")): a.plot(range(1, 6), [100 * x[k]["coverage"] for x in w], color=c, marker=m, ms=4.5, lw=1.6, label=l)
+    w = X(f, "cstability")["periods"]; a.axhline(80, color="#222222", lw=.8, ls=(0, (4, 3)))
+    for k, c, m, l in (("single", CS, "s", "Single width"), ("combined", CO, "o", "Combined range")): a.plot(range(1, 6), [100 * x[k]["coverage"] for x in w], color=c, marker=m, ms=4.5, lw=1.6, label=l)
     a.set_title(FAC[f], fontsize=8, fontweight="bold", loc="left"); a.set_xticks(range(1, 6)); a.set_xlabel("Later period"); a.set_ylim(60, 100); a.grid(axis="y", color="#e6e6e6", lw=.5); a.set_axisbelow(True)
 ax[0].set_ylabel("Waits inside the range (%)"); fig.legend(*ax[0].get_legend_handles_labels(), loc="upper center", ncol=2, frameon=False, fontsize=7.5); fig.tight_layout(rect=(0, 0, 1, .91), w_pad=1); done(fig, 9)
 # ======================= Fig 10: SHAP =======================

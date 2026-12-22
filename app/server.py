@@ -4,14 +4,15 @@ import json, os, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 import joblib, numpy as np
+from ranges import limits
 HERE = os.path.dirname(os.path.abspath(__file__))
 # Sheet F1 has ~62 exams a day and F2 ~22; the source paper gives MRI about 25 a day, so F2 is taken as MRI.
 NAMES = {"F3": "CT", "F2": "MRI", "F1": "Ultrasound", "F4": "X-ray"}
 FAC = {}
 for f in NAMES:
-    d = joblib.load(f"{HERE}/{f}_test.pkl"); m = joblib.load(f"{HERE}/../models/{f}.pkl"); m["update"] = joblib.load(f"{HERE}/../models/{f}_update.pkl")   # ranges for patients still waiting at a checkpoint
+    d = joblib.load(f"{HERE}/{f}_test.pkl"); m = joblib.load(f"{HERE}/../models/{f}.pkl"); m["range"] = joblib.load(f"{HERE}/../models/{f}_combined.pkl")   # combined ranges, at arrival and at checkpoints
     A = np.round(d["A"]).astype(int); walk = f == "F4"; ref = A if walk else np.round(d["A"] + d["gap"]).astype(int)
-    q = np.sort(m["quant"].predict(d["Z"]), 1); lo, hi = q[:, 0] - m["add"], q[:, 1] + m["add"]
+    lo, hi = limits(m["range"]["arrival"], d["Z"])
     day = A // 1440; days, idx = np.unique(day, return_inverse=True); keep = [int(k) for k in range(1, len(days) - 1) if (idx == k).sum() >= 10]   # first and last days may be incomplete
     FAC[f] = dict(m=m, Z=d["Z"], y=d["y"], A=A, ref=ref, start=np.round(ref + d["y"]).astype(int), walk=walk, idx=idx, keep=keep, base=days * 1440, ok=(d["y"] >= lo) & (d["y"] <= hi), hi=hi, lo=lo)
     print(f"{NAMES[f]}: {len(A)} exams, {len(keep)} days, ranges right {FAC[f]['ok'].mean():.1%}", flush=True)
@@ -22,16 +23,16 @@ def board(f, d, t):
     out = dict(name=NAMES[f], walk_in=F["walk"], day=d, days=len(F["keep"]), t=t, patients=[], ms=None)
     if not len(rows): return out
     t0 = time.perf_counter(); Z = F["Z"][rows]; m = F["m"]
-    q = np.sort(m["quant"].predict(Z), 1); p = m["point"].predict(Z); late = m["late"].predict_proba(Z)[:, 1]
+    ql, qh = limits(m["range"]["arrival"], Z); p = m["point"].predict(Z); late = m["late"].predict_proba(Z)[:, 1]
     now = t - (F["ref"][rows] - base); wait = F["start"][rows] - base > t; new = {}   # minutes past the schedule (or arrival); still waiting now
-    for cp, u in m["update"].items():
+    for cp, u in m["range"]["update"].items():
         k = np.flatnonzero(wait & (now >= cp) & (F["ref"][rows] + cp >= F["A"][rows]))
         if len(k):
-            v = np.maximum(np.sort(u["model"].predict(Z[k]), 1), cp)
-            for j, (a, b) in zip(k, v): new[j] = (cp, max(cp, float(a) - u["add"]), max(cp, float(b) + u["add"]))
+            a, b = limits(u, Z[k], cp)
+            for j, e, h in zip(k, a, b): new[j] = (cp, float(e), max(float(e), float(h)))
     out["ms"] = (time.perf_counter() - t0) * 1000
     for n, i in enumerate(rows):
-        r = int(F["ref"][i] - base); arr = int(F["A"][i] - base); st = int(F["start"][i] - base); lo = max(arr, r + float(q[n, 0]) - m["add"]); hi = max(lo, r + float(q[n, 1]) + m["add"])
+        r = int(F["ref"][i] - base); arr = int(F["A"][i] - base); st = int(F["start"][i] - base); lo = max(arr, r + float(ql[n])); hi = max(lo, r + float(qh[n]))
         x = dict(id=n + 1, arrived=arr, scheduled=None if F["walk"] else r, low=round(lo), high=round(hi), expected=round(min(hi, max(lo, r + float(p[n])))), late=bool(late[n] >= m["cut"]), started=None, updated=None)
         if n in new: cp, a, b = new[n]; x.update(low=round(r + a), high=round(r + b), updated=r + cp, first=[x["low"], x["high"]], expected=round(min(r + b, max(r + a, x["expected"]))), late=bool(x["late"] or now[n] > 15))
         if st <= t: x["started"] = st; x["inside"] = bool(F["ok"][i])

@@ -14,8 +14,8 @@ Patient-specific waiting-time ranges for four imaging departments (MRI, ultrasou
 | Waits inside the range, combined range | 81.4% | 81.0% | 81.4% | 78.7% |
 | Worst-covered fifth of patients, one width for all | 63% | 62% | 70% | 45% |
 | Worst-covered fifth of patients, combined range | 79% | 79% | 79% | 74% |
-| Still waiting after 30 min, range set at arrival | 68% | 46% | 63% | 11% |
-| Still waiting after 30 min, updated range | 77% | 78% | 78% | 78% |
+| Still waiting after 30 min, range set at arrival | 61% | 41% | 58% | 13% |
+| Still waiting after 30 min, updated range | 76% | 78% | 78% | 88% |
 
 The combined range averages boosted trees and a quantile regression forest and corrects each limit separately. The 30 minutes count from the scheduled time, and for X-ray from arrival.
 
@@ -35,7 +35,7 @@ Time to the appointment is the most important input in the three scheduled depar
 
 ## Try the app
 
-The app replays past exams and gives a new range to patients who are still waiting. It uses the boosted-tree range, not the combined one. It is a prototype and is not connected to a hospital.
+The app replays past exams and gives a new range to patients who are still waiting. It uses the combined range, with 50 trees in each forest to keep the files small (the paper uses 200). It is a prototype and is not connected to a hospital.
 
 ```
 pip install -r requirements.txt
@@ -59,10 +59,11 @@ Prepare all four sheets before running step 4, because the transfer test uses th
 ```
 python 3_build_app_data.py .
 python 4b_delaycount_check.py WaitData_Published.xlsx .
-python 7_build_update_models.py .
 ```
 
-The ablations, error analysis and other extra analyses run one part at a time, for example `python 6_extended_analyses.py F1 errors .`. The parts are `inputs`, `training`, `ranges`, `waiting`, `models`, `sequence`, `stability`, `transfer` (not F4) and `errors`. Some take over 10 minutes. Then draw the figures with `python 5_make_figures.py`.
+The ablations, error analysis and other extra analyses run one part at a time, for example `python 6_extended_analyses.py F1 errors .`. The parts are `inputs`, `training`, `ranges`, `waiting`, `models`, `sequence`, `stability`, `transfer` (not F4) and `errors`. Then run `clevels`, `cstability` and `cwaiting`, which repeat three of the tests with the combined range and need the results of `ranges` and `stability`. Some parts take over 10 minutes.
+
+Last, build the app's models with `python 7_build_update_models.py .`, time them with `python 8_time_app_models.py`, and draw the figures with `python 5_make_figures.py`.
 
 `results/` holds the numbers, `models/` the trained models and `figures/` the figures. Fig13 is a set of app screenshots, so step 5 does not make it.
 
