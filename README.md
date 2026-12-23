@@ -33,6 +33,17 @@ Time to the appointment is the most important input in the three scheduled depar
 
 ![Error analysis](figures/Fig8.png)
 
+## Updating at any minute, and missing inputs
+
+One model that takes the minutes waited as an input can renew the range at any minute. It scored better than keeping the most recent range at 47 of the 48 minutes tested between the fixed update times.
+
+| Waits inside the range, lowest to highest over those minutes | MRI | Ultrasound | CT | X-ray |
+|---|---|---|---|---|
+| Keeping the most recent range | 81% to 90% | 53% to 87% | 82% to 90% | 62% to 81% |
+| Any-minute model | 77% to 84% | 75% to 88% | 75% to 84% | 72% to 89% |
+
+When inputs are missing, correcting the range again for the same missing inputs brought coverage back to 77% to 83%. Without the time to the appointment, the worst-covered fifth of patients still reached only 57% to 60%. The app does not use the any-minute model yet.
+
 ## Try the app
 
 The app replays past exams and gives a new range to patients who are still waiting. It uses the combined range, with 50 trees in each forest to keep the files small (the paper uses 200). It is a prototype and is not connected to a hospital.
@@ -61,7 +72,7 @@ python 3_build_app_data.py .
 python 4b_delaycount_check.py WaitData_Published.xlsx .
 ```
 
-The ablations, error analysis and other extra analyses run one part at a time, for example `python 6_extended_analyses.py F1 errors .`. The parts are `inputs`, `training`, `ranges`, `waiting`, `models`, `sequence`, `stability`, `transfer` (not F4) and `errors`. Then run `clevels`, `cstability` and `cwaiting`, which repeat three of the tests with the combined range and need the results of `ranges` and `stability`. Some parts take over 10 minutes.
+The ablations, error analysis and other extra analyses run one part at a time, for example `python 6_extended_analyses.py F1 errors .`. The parts are `inputs`, `training`, `ranges`, `waiting`, `models`, `sequence`, `stability`, `transfer` (not F4) and `errors`. Then run `clevels`, `cstability` and `cwaiting`, which repeat three of the tests with the combined range and need the results of `ranges` and `stability`. `cminutes` (updates at any minute, needs `cwaiting`) and `cmissing` (missing inputs) come last. Some parts take over 10 minutes.
 
 Last, build the app's models with `python 7_build_update_models.py .`, time them with `python 8_time_app_models.py`, and draw the figures with `python 5_make_figures.py`.
 

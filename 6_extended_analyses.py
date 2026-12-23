@@ -1,7 +1,8 @@
 """Ablations, error analysis and extensions for one department. Settings and methods are chosen on the first 64% of exams only.
 Usage: 6_extended_analyses.py F1 <part> <folder with F1.pkl ... F4.pkl>
 Parts: inputs training ranges waiting models sequence stability transfer errors
-Parts for the combined range (run "ranges" and "stability" first): clevels cstability cwaiting"""
+Parts for the combined range (run "ranges" and "stability" first): clevels cstability cwaiting
+Parts for the two follow-up tests, with the design fixed before the results were seen: cminutes cmissing"""
 import sys, json, re, time, os, joblib, numpy as np, xgboost as xgb
 f, part, src = sys.argv[1:4]; T0 = time.time()
 D = joblib.load(f"{src}/{f}.pkl"); R = json.load(open(f"results/{f}.json")); P, PQ = R["params"], R["params_quantile"]
@@ -88,7 +89,7 @@ if part == "ranges":
     for lev in (.8, .9, .95):
         Q = quant(Z[:c], y[:c], Z[c:], lev=lev); a = q(miss(Q[:m], y[c:n]), lev); r = q(np.abs(y[c:n] - pm[:m]), lev)
         OUT["levels"][str(lev)] = {k: dict(**summ(l, h, yt, tg, lev), outcome={o: float(((yt >= l) & (yt <= h))[g].mean()) for o, g in G.items() if g.sum() >= 30}) for k, (l, h) in dict(single=(pm[m:] - r, pm[m:] + r), own=(Q[m:, 0] - a, Q[m:, 1] + a)).items()}
-if part in ("waiting", "cwaiting"):   # update the range for patients who are still waiting at a checkpoint
+if part in ("waiting", "cwaiting", "cminutes"):   # update the range for patients who are still waiting at a checkpoint
     o = np.argsort(B, kind="stable"); Bs, ys = B[o], y[o]
     def live(t):   # state of the queue at the checkpoint, from exams that have started by then
         W = np.full((N, 6), np.nan, "float32")
@@ -188,4 +189,29 @@ if part == "errors":
     t = DecisionTreeRegressor(max_depth=3, min_samples_leaf=max(100, nt // 40), random_state=0).fit(np.nan_to_num(X), ae); o = np.argsort(-t.feature_importances_)[:5]; OUT["tree"] = dict(importance=[[cols[i], float(t.feature_importances_[i])] for i in o], root=[cols[t.tree_.feature[0]], float(t.tree_.threshold[0])], leaves=[float(v) for v in np.sort(t.tree_.value[t.tree_.children_left == -1].ravel())])
     OUT["misses"] = dict(below=float((yt < lo).mean()), above=float((yt > hi).mean()), median_below=float(np.median((lo - yt)[yt < lo])), median_above=float(np.median((yt - hi)[yt > hi])))
     mdl = XR().fit(Z[:n], y[:n]); sv = mdl.get_booster().predict(xgb.DMatrix(X), pred_contribs=True)[:, :-1]; i = int(np.abs(sv).mean(0).argmax()); r = np.random.default_rng(1).choice(nt, 1500, replace=False); OUT["dependence"] = dict(field=cols[i], x=[float(v) for v in X[r, i]], shap=[float(v) for v in sv[r, i]]); OUT["autocorrelation_lag1"] = float(np.corrcoef(e[:-1], e[1:])[0, 1])
+if part == "cminutes":   # ranges between the checkpoints: keep the last one, or use one model that takes the minutes waited as an input
+    z = np.load(f"results/{f}_ranges.npz")[AV].astype(float); I = np.arange(N); CP = (10, 20, 30) if walk else (0, 15, 30); GR = tuple(range(5, 31, 5)) if walk else tuple(range(0, 46, 5)); OFF = (7, 12, 17, 22, 27) if walk else (3, 8, 12, 18, 22, 27, 33, 38, 42)
+    def at(t): return (y > t) & (REF + t >= A)
+    LV = {t: np.column_stack([Z, live(t), np.full(N, t, "float32")]) for t in sorted(set(GR + OFF + CP))}; print(f, "queue states", round(time.time() - T0), flush=True)
+    hold = {0: z} if not walk else {}; arr = z; held = {}
+    for t in CP:
+        w = at(t); tr, ca, te = I[w & (I < c)], I[w & (I >= c) & (I < n)], I[w & (I >= n)]; M = LV[t][:, :-1]; Mi = np.nan_to_num(M); u = np.r_[ca, te]; H = np.maximum((quant(M[tr], y[tr], M[u]) + QRF(*FS).fit(Mi[tr], y[tr]).predict(Mi[u])) / 2, t); lo, hi = sep(H, len(ca), y[ca]); q_ = np.full((nt, 2), np.nan); q_[te - n] = np.column_stack([np.maximum(lo, t), np.maximum(hi, t)]); held[t] = q_
+        ref = json.load(open(f"results/extended/{f}_cwaiting.json"))[str(t)]["updated, waiting time and queue"]; v = y[te]; assert abs(score(q_[te - n, 0], q_[te - n, 1], v).mean() - ref["score"]) < 1e-3, "does not match cwaiting"
+    tr = [I[at(t) & (I < c)] for t in GR]; X = np.vstack([LV[t][i] for t, i in zip(GR, tr)]); v = np.concatenate([y[i] for i in tr]); Xi = np.nan_to_num(X); OUT["rows"] = len(v); OUT["minutes"] = {}
+    qm = xgb.XGBRegressor(**PQ, **K, random_state=42, objective="reg:quantileerror", quantile_alpha=np.array([.1, .9])).fit(X, v); fm = QRF(*FS).fit(Xi, v); print(f, "any-minute model", len(v), round(time.time() - T0), flush=True)
+    for t in sorted(LV):
+        w = at(t); ca, te = I[w & (I >= c) & (I < n)], I[w & (I >= n)]
+        if len(te) < 200 or len(ca) < 50: continue
+        u = np.r_[ca, te]; M = LV[t][u]; H = np.maximum((np.sort(qm.predict(M), 1) + fm.predict(np.nan_to_num(M))) / 2, t); lo, hi = sep(H, len(ca), y[ca]); s = te - n; v = y[te]; k = max([p for p in CP if p <= t], default=None); L0 = arr[s] if k is None else np.where(np.isnan(held[k][s]), arr[s], held[k][s])
+        r = dict(n=len(te), n_correct=len(ca), trained=t in GR, checkpoint=k); V = {"arrival range": arr[s], "last checkpoint": L0, "any minute": np.column_stack([lo, hi])}; e = {}
+        for nm, h in V.items(): l, g = np.maximum(h[:, 0], t), np.maximum(h[:, 1], t); e[nm] = score(l, g, v); r[nm] = dict(coverage=float(((v >= l) & (v <= g) & (h[:, 1] >= t)).mean()), width=float((g - l).mean()), score=float(e[nm].mean()), passed=float((h[:, 1] < t).mean()))
+        bi = np.random.default_rng(7); nb = max(1, len(v) // 20); d = e["last checkpoint"] - e["any minute"]; r["gain"] = [float(d.mean())] + [float(k) for k in np.quantile([d[(bi.integers(0, len(v) - 19, nb)[:, None] + np.arange(20)).ravel()].mean() for _ in range(1000)], [.025, .975])]; OUT["minutes"][str(t)] = r
+if part == "cmissing":   # inputs missing at use: gaps are filled with training medians, and the correction is kept or recomputed for the same missing inputs
+    tg = test_groups(); m = n - c; med = np.nanmedian(Z[:c], 0); qm = xgb.XGBRegressor(**PQ, **K, random_state=42, objective="reg:quantileerror", quantile_alpha=np.array([.1, .9])).fit(Z[:c], y[:c]); fm = QRF(*FS).fit(Zi[:c], y[:c]); pm = XR().fit(Z[:n], y[:n]); rg = np.random.default_rng(42); b = y[c:n]
+    def H_(M): return (np.sort(qm.predict(M), 1) + fm.predict(np.nan_to_num(M))) / 2
+    H0 = H_(Z[c:]); qa, qb = q(H0[:m, 0] - b, .9), q(b - H0[:m, 1], .9); base = summ(H0[m:, 0] - qa, H0[m:, 1] + qb, yt, tg); ref = json.load(open(f"results/extended/{f}_ranges.json"))["test"][AV]; assert abs(base["score"] - ref["score"]) < 1e-3; OUT["complete"] = dict(mae=met(pm.predict(Z[n:]), yt)["mae"], kept=base, guess=float(np.abs(y[:n].mean() - yt).mean()))
+    SC = {f"Random {p}%": p / 100 for p in (10, 30)}; SC.update({k: g for k, g in GROUPS().items()})
+    for nm, g in SC.items():
+        M = Z[c:].copy(); X_ = rg.random(M.shape) < g if isinstance(g, float) else np.isin(np.arange(M.shape[1]), g)[None].repeat(len(M), 0); M = np.where(X_, med, M).astype("float32"); H = H_(M)
+        OUT[nm] = dict(share=float(X_.mean()), mae=met(pm.predict(M[m:]), yt)["mae"], kept=summ(H[m:, 0] - qa, H[m:, 1] + qb, yt, tg), matched=summ(*sep(H, m, b), yt, tg)); print(f, nm, round(time.time() - T0), flush=True)
 os.makedirs("results/extended", exist_ok=True); json.dump(OUT, open(f"results/extended/{f}_{part}.json", "w"), indent=1); print(f, part, "done", round(time.time() - T0), "s", flush=True)
